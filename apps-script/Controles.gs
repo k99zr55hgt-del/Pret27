@@ -22,7 +22,9 @@
 
 const CTRL = {
   BODACC: 'https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records',
-  GELS: 'https://gels-avoirs.dgtresor.gouv.fr/ApiPublic/api/v1/publication/derniere-publication-fichier-json',
+  // Registre national des gels : fichier JSON publié sur data.gouv.fr (lien stable vers la dernière version), puis l'ancienne adresse DG Trésor
+  GELS: ['https://www.data.gouv.fr/api/1/datasets/r/83ef53df-3e42-4c6a-a83c-29ce16759e57',
+    'https://gels-avoirs.dgtresor.gouv.fr/ApiPublic/api/v1/publication/derniere-publication-fichier-json'],
   BAN: ['https://data.geopf.fr/geocodage/search', 'https://api-adresse.data.gouv.fr/search/'],
   LOT: 8,                              // appels envoyés en même temps
   MAX_MS: 4.5 * 60 * 1000,
@@ -188,13 +190,17 @@ function annoncesDuSiren_(records, siren) {
 
 /** Registre des gels : liste des noms (et alias) de personnes morales. Chargé une fois par exécution. */
 function chargerGels_() {
-  try {
-    const r = UrlFetchApp.fetch(CTRL.GELS, { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
-    if (r.getResponseCode() !== 200) return { noms: {}, erreur: 'registre des gels indisponible (code ' + r.getResponseCode() + '), contrôle non fait.' };
-    return indexGels_(JSON.parse(r.getContentText()));
-  } catch (e) {
-    return { noms: {}, erreur: 'registre des gels illisible (' + e.message + '), contrôle non fait.' };
+  let erreur = '';
+  for (const url of CTRL.GELS) {
+    try {
+      const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { Accept: 'application/json' } });
+      if (r.getResponseCode() !== 200) { erreur = 'code ' + r.getResponseCode(); continue; }
+      const idx = indexGels_(JSON.parse(r.getContentText()));
+      if (Object.keys(idx.noms).length) return idx;
+      erreur = 'fichier lu mais aucune entité trouvée';
+    } catch (e) { erreur = e.message; }
   }
+  return { noms: {}, erreur: 'registre des gels indisponible (' + erreur + '), contrôle non fait.' };
 }
 
 /** Adresse normalisée (Base Adresse Nationale) de chaque entreprise. */
@@ -231,7 +237,8 @@ function controlesDiagnostic() {
   };
   ['registre="552032534"', 'search(registre,"552032534")', '"552032534"'].forEach((w, k) =>
     essai('BODACC forme ' + (k + 1), CTRL.BODACC + '?limit=1&where=' + encodeURIComponent(w)));
-  essai('Gel des avoirs', CTRL.GELS);
+  const g = chargerGels_();
+  t.push('Gel des avoirs : ' + (g.erreur ? 'erreur — ' + g.erreur : 'OK — ' + Object.keys(g.noms).length + ' noms d\'entités chargés'));
   CTRL.BAN.forEach((b, k) => essai('Adresse ' + (k + 1), b + '?q=' + encodeURIComponent('17 boulevard Haussmann Paris') + '&postcode=75009&limit=1'));
   SpreadsheetApp.getUi().alert('Diagnostic des sources', t.join('\n\n'), SpreadsheetApp.getUi().ButtonSet.OK);
 }

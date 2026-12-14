@@ -101,6 +101,12 @@ function annuairePreparerListe() {
 }
 
 /** SIREN uniques des entreprises françaises retrouvées par le moteur, dans l'ordre du fichier. */
+/** Ajoute des colonnes à l'onglet si besoin (Sheets refuse d'écrire au-delà de la dernière colonne). */
+function assezDeColonnes_(sh, n) {
+  const max = sh.getMaxColumns();
+  if (max < n) sh.insertColumnsAfter(max, n - max);
+}
+
 function listeSirens_(lignes) {
   const vus = {};
   return lignes.filter(l => /^\d{9}$/.test(l.siren) && !vus[l.siren] && (vus[l.siren] = true)).map(l => l.siren);
@@ -147,6 +153,7 @@ function annuaireAppliquer(sheetId, texte) {
 
   // Colonnes de l'annuaire : juste après les colonnes bleues du moteur
   const c = conf.col0 + N_OUT;
+  assezDeColonnes_(sh, c - 1 + ANNUAIRE.COLS.length);
   sh.getRange(conf.entete, c, 1, ANNUAIRE.COLS.length).setValues([ANNUAIRE.COLS])
     .setFontWeight('bold').setBackground('#1F5F6B').setFontColor('#FFFFFF').setWrap(true);
   if (res.length) {

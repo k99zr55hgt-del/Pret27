@@ -57,6 +57,7 @@ function controlesLancer() {
     'Compter environ 1 minute pour 50 clients. Continuer ?', ui.ButtonSet.YES_NO);
   if (r !== ui.Button.YES) return;
   const c = colControles_(conf);
+  assezDeColonnes_(sh, c - 1 + CTRL.COLS.length);
   if (sh.getLastRow() > conf.entete) sh.getRange(conf.entete + 1, c, sh.getLastRow() - conf.entete, CTRL.COLS.length).clearContent().setBackground(null);
   const fin = controlesPasse_(sh, conf, true);
   if (fin) ui.alert(fin);
@@ -81,6 +82,7 @@ function controlesPasse_(sh, conf, interactif) {
   const ss = sh.getParent();
   const props = PropertiesService.getDocumentProperties();
   const c = colControles_(conf);
+  assezDeColonnes_(sh, c - 1 + CTRL.COLS.length);
   sh.getRange(conf.entete, c, 1, CTRL.COLS.length).setValues([CTRL.COLS]).setFontWeight('bold')
     .setBackground('#3D3A6B').setFontColor('#FFFFFF').setWrap(true);
   sh.setColumnWidth(c + 7, 340);
@@ -497,7 +499,7 @@ function rapportPdf_(sh) {
   const synthese = res && res.getLastRow() ? res.getRange(1, 1, res.getLastRow(), 2).getDisplayValues().filter(l => l.join('').trim()) : [];
   const n = sh.getLastRow() - conf.entete;
   const larg = colControles_(conf) - 1 + CTRL.COLS.length;
-  const data = n > 0 ? sh.getRange(conf.entete + 1, 1, n, Math.min(larg, sh.getLastColumn())).getDisplayValues() : [];
+  const data = n > 0 ? sh.getRange(conf.entete + 1, 1, n, Math.min(larg, sh.getMaxColumns())).getDisplayValues() : [];
   const cA = conf.col0 - 1 + N_OUT, cC = colControles_(conf) - 1;
   const actions = data.map((l, i) => {
     const out = l.slice(conf.col0 - 1, conf.col0 - 1 + N_OUT);

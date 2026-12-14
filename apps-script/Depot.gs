@@ -1,5 +1,5 @@
 /**
- * Prêt27 — DÉPÔT EN LIGNE (prototype privé) — V1.0 du 11/12/2026
+ * Prêt27 — DÉPÔT EN LIGNE (prototype privé) — V1.1 du 14/12/2026 (contrôles complémentaires + rapport PDF avant l'e-mail)
  * ---------------------------------------------------------------
  * À AJOUTER comme TROISIÈME fichier « Depot » dans le même projet Apps Script que le moteur (Code.gs) et Suivi.gs.
  * Nécessite le moteur V1.9 ou plus.
@@ -212,6 +212,8 @@ function finDepot_(sh, sc) {
   const props = PropertiesService.getScriptProperties();
   const depot = JSON.parse(props.getProperty('depot:' + sh.getSheetId()) || 'null');
   if (!depot || depot.envoye) return;
+  // Contrôles complémentaires (Controles.gs) : faits en arrière-plan avant l'e-mail, qui repart tout seul à la fin
+  if (typeof controlesAvantEnvoi_ === 'function' && !controlesAvantEnvoi_(sh, sc)) return;
   const ss = sh.getParent();
   const conf = JSON.parse(PropertiesService.getDocumentProperties().getProperty('fichier:' + sh.getSheetId()) || 'null');
 
@@ -239,8 +241,10 @@ function finDepot_(sh, sc) {
     '<p>Le fichier joint reprend votre base telle quelle ; les informations retrouvées (SIREN, SIRET, adresse, n° de TVA…) sont ajoutées à droite.</p>' +
     '<p style="color:#666;font-size:12px">Votre fichier et ces résultats seront supprimés de nos systèmes sous ' + DEPOT.CONSERVATION_JOURS + ' jours.</p>' +
     '<p>Bonne journée,<br>L\'équipe ' + DEPOT.NOM + '</p></div>';
+  const pieces = [piece];
+  if (typeof rapportPdf_ === 'function') { try { pieces.push(rapportPdf_(sh)); } catch (e) { console.log('Rapport PDF impossible : ' + e.message); } }
   MailApp.sendEmail({ to: depot.email, subject: 'Résultat de l\'analyse de votre base clients — ' + DEPOT.NOM,
-    htmlBody: html, name: DEPOT.NOM, attachments: [piece] });
+    htmlBody: html, name: DEPOT.NOM, attachments: pieces });
 
   depot.envoye = new Date().toISOString();
   props.setProperty('depot:' + sh.getSheetId(), JSON.stringify(depot));

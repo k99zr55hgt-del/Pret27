@@ -1,5 +1,5 @@
 /**
- * Prêt27 — moteur V1.10 (analyse + fichiers) — 14/12 : menu « Annuaire de la facturation électronique » (fichier Annuaire.gs).
+ * Prêt27 — moteur V1.10 (analyse + fichiers) — 14/12 : menus « Annuaire » (Annuaire.gs) et « Contrôles complémentaires » (Controles.gs).
  * V1.9 — 11/12 : branché sur le dépôt en ligne (Depot.gs).
  * V1.8 — 11/12 : choix en un clic (colonne « Votre choix »).
  * V1.7 : colonne « Ce que vous devez faire » + résumé par action.
@@ -85,6 +85,8 @@ function onOpen() {
     .addItem('Clé INSEE', 'enregistrerCleInsee');
   // Fichier Annuaire.gs (s'il est installé) : contrôle de l'annuaire de la facturation électronique
   if (typeof ajouterMenuAnnuaire_ === 'function') { menu.addSeparator(); ajouterMenuAnnuaire_(menu); }
+  // Fichier Controles.gs (s'il est installé) : BODACC, gel des avoirs, adresse, IBAN, rapport PDF
+  if (typeof ajouterMenuControles_ === 'function') ajouterMenuControles_(menu);
   menu.addToUi();
 }
 

@@ -1,5 +1,5 @@
 /**
- * Prêt27 — Briques 3 et 4 : SURVEILLANCE et MESSAGES (V1.4 — 10/12/2026)
+ * Prêt27 — Briques 3 et 4 : SURVEILLANCE et MESSAGES (V1.5 — 14/12/2026 : TVA et BODACC surveillés chaque mois, rapport PDF joint)
  * ---------------------------------------------------------------------
  * À AJOUTER comme un DEUXIÈME fichier dans le même projet Apps Script que le moteur
  * (ne pas effacer le moteur, ne pas coller ce texte dans le même fichier).
@@ -27,7 +27,8 @@ const P27 = {
 
 const P27_ENTETES_SUIVI = ['Dossier', 'E-mail du dossier', 'Client', 'SIRET suivi',
   'Adresse (référence)', 'CP (référence)', 'Ville (référence)', 'Raison sociale INSEE (référence)',
-  'État (référence)', 'Date de référence', 'Dernier contrôle', 'Résultat du dernier contrôle', 'Nouveau SIRET proposé'];
+  'État (référence)', 'Date de référence', 'Dernier contrôle', 'Résultat du dernier contrôle', 'Nouveau SIRET proposé',
+  'Contrôles complémentaires (référence)'];
 const P27_ENTETES_ALERTES = ['Date', 'Dossier', 'E-mail du dossier', 'Client', 'SIRET',
   'Type d\'alerte', 'Avant', 'Maintenant', 'Nouveau SIRET proposé', 'Envoyée le'];
 const P27_ENTETES_JOURNAL = ['Date', 'Type', 'Destinataire', 'Objet', 'Détail'];
@@ -250,7 +251,7 @@ function p27AjouterAuSuivi() {
     const cle = p27_norm_(dossier) + '|' + siret;
     if (deja[cle]) { doublons++; return; }
     deja[cle] = true;
-    ajout.push([dossier, email, cNom >= 0 ? l[cNom] : '', "'" + siret, '', '', '', '', '', '', '', 'À contrôler', '']);
+    ajout.push([dossier, email, cNom >= 0 ? l[cNom] : '', "'" + siret, '', '', '', '', '', '', '', 'À contrôler', '', '']);
   });
   if (ajout.length) suivi.getRange(suivi.getLastRow() + 1, 1, ajout.length, P27_ENTETES_SUIVI.length).setValues(ajout);
 
@@ -297,6 +298,7 @@ function p27_passe_(interactif) {
     const n = sh.getLastRow() - 1;
     if (n < 1) { if (interactif) SpreadsheetApp.getUi().alert('Aucun client suivi. Utilisez d\'abord « 3.1 Ajouter l\'onglet ouvert au suivi ».'); return; }
     const data = sh.getRange(2, 1, n, P27_ENTETES_SUIVI.length).getValues();
+    if (!String(sh.getRange(1, 14).getValue())) sh.getRange(1, 14).setValue(P27_ENTETES_SUIVI[13]).setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
     let pos = Number(props.getProperty('P27_POS') || 0);
     let nbAlertes = Number(props.getProperty('P27_NB_ALERTES') || 0);
     const ss = SpreadsheetApp.getActive();
@@ -346,6 +348,9 @@ function p27_controlerLigne_(sh, ligne, l, siret) {
     if (photo.nd) { sh.getRange(ligne, 11, 1, 2).setValues([[quand, 'Données non diffusibles : contrôle impossible']]); return 0; }
     sh.getRange(ligne, 5, 1, 8).setValues([[photo.adr, "'" + photo.cp, photo.ville, photo.nom, photo.etat, quand, quand,
       photo.etat === 'Actif' ? 'Référence enregistrée' : 'Référence enregistrée — attention : ' + photo.etat]]);
+    if (typeof surveillanceComplementaire_ === 'function') {
+      try { sh.getRange(ligne, 14).setValue(surveillanceComplementaire_(siret, '').ref); } catch (e) { /* source indisponible : référence au prochain contrôle */ }
+    }
     return 0;
   }
 
@@ -378,6 +383,15 @@ function p27_controlerLigne_(sh, ligne, l, siret) {
     if (p27_norm_(photo.nom) !== p27_norm_(ref.nom)) {
       changements.push(['Changement de raison sociale', ref.nom, photo.nom, '']);
     }
+  }
+
+  // Contrôles complémentaires (Controles.gs) : TVA devenue invalide, procédure collective, radiation, dirigeant, siège
+  if (typeof surveillanceComplementaire_ === 'function' && photo) {
+    try {
+      const sc = surveillanceComplementaire_(siret, String(l[13] || ''));
+      sc.alertes.forEach(a => changements.push(a));
+      sh.getRange(ligne, 14).setValue(sc.ref);
+    } catch (e) { /* source indisponible : on réessaiera au prochain contrôle */ }
   }
 
   const alertes = p27_onglet_(P27.ONGLET_ALERTES, P27_ENTETES_ALERTES);
@@ -492,7 +506,11 @@ function p27EnvoyerResultat() {
       'vos données seront supprimées de nos systèmes dans un délai de ' + P27.CONSERVATION_JOURS + ' jours.</p>' : '') +
     '<p>Bonne journée,<br>L\'équipe ' + P27.NOM + '</p></div>';
 
-  MailApp.sendEmail({ to: dest, subject: objet, htmlBody: html, name: P27.NOM, attachments: [blob] });
+  const pieces = [blob];
+  if (typeof rapportPdf_ === 'function' && typeof confAnnuaire_ === 'function' && confAnnuaire_(sh)) {
+    try { pieces.push(rapportPdf_(sh)); } catch (e) { console.log('Rapport PDF impossible : ' + e.message); }
+  }
+  MailApp.sendEmail({ to: dest, subject: objet, htmlBody: html, name: P27.NOM, attachments: pieces });
   p27_journal_('Résultat d\'analyse', dest, objet, total ? ok + ' OK / ' + corr + ' à corriger / ' + bloq + ' bloquant(s)' : sh.getName());
   ui.alert('E-mail envoyé à ' + dest + '.');
 }
